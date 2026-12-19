@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
 import { Button, Card } from "./Shared";
-import { clearShare, createShare, fetchMatch, loadShare, normalizeCode, pushMatch, viewerUrl } from "../lib/remote";
+import { clearShare, createShare, fetchMatch, loadOrCreateShare, normalizeCode, pushMatch, viewerUrl } from "../lib/remote";
 
 // Sube el partido al servidor cada vez que cambia, para que otros dispositivos vean el tablero.
 export function useLiveShare(state) {
-  const [share, setShare] = useState(loadShare);
+  const [share, setShare] = useState(loadOrCreateShare);
   const [status, setStatus] = useState("idle"); // idle | ok | error
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -101,12 +101,12 @@ export function SharePanel({ live }) {
       <div className="grid gap-5 md:grid-cols-2">
         <div>
           <h2 className="mb-1 text-sm font-bold uppercase tracking-wider text-emerald-400">
-            Mostrar este partido en otro dispositivo
+            Tablero en otra pantalla
           </h2>
           {share ? (
             <>
               <p className="text-sm text-slate-300">
-                En la otra pantalla abrí este link, o entrá a la app y cargá el código:
+                Código de este partido. En la PC, tele o proyector abrí el link, o entrá a la app y cargá el código:
               </p>
               <p className="num my-2 text-4xl font-black tracking-[0.3em] text-white">{share.code}</p>
               <div className="flex gap-2">
