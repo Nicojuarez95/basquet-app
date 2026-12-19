@@ -308,6 +308,9 @@ export function FinalView({ state, dispatch }) {
       <Card className="text-center">
         <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Final del partido</p>
         <h2 className="mt-1 text-2xl font-black text-amber-400">{winner ? `Ganó ${winner}` : "Empate"}</h2>
+        {state.config.referee?.trim() && (
+          <p className="mt-1 text-sm text-slate-400">Árbitro: {state.config.referee.trim()}</p>
+        )}
       </Card>
       <Board state={state} compact />
       <Card>
