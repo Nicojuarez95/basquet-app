@@ -89,8 +89,9 @@ function TeamColumn({ name, score, fouls, timeoutsUsed, timeoutsMax, hasPossessi
   );
 }
 
-export default function Board({ state, compact = false }) {
-  const now = useNow(state.clock.running);
+// offsetMs: diferencia de hora con el dispositivo de la mesa, cuando el tablero se ve desde otro equipo.
+export default function Board({ state, compact = false, offsetMs = 0 }) {
+  const now = useNow(state.clock.running) - offsetMs;
   const stats = React.useMemo(() => computeStats(state), [state]);
   const { gameMs, shotMs } = liveClock(state.clock, now);
   const tmMax = timeoutsAllowed(state.period);

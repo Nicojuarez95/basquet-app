@@ -1,12 +1,16 @@
 import React, { useEffect, useReducer, useState } from "react";
 import Board from "./components/Board";
 import ControlView, { FinalView } from "./components/ControlView";
+import { RemoteDisplayView, SharePanel, useLiveShare } from "./components/LiveShare";
 import SetupView from "./components/SetupView";
 import { Button } from "./components/Shared";
 import { buildDemoState } from "./lib/demo";
+import { normalizeCode } from "./lib/remote";
 import { DEMO, HEARTBEAT_KEY, STORAGE_KEY, initialState, loadState, reducer, saveState } from "./lib/game";
 
-const isDisplay = new URLSearchParams(window.location.search).has("tablero");
+const params = new URLSearchParams(window.location.search);
+const isDisplay = params.has("tablero");
+const remoteCode = normalizeCode(params.get("ver"));
 
 // Vista pública: solo el tablero, sincronizado con la mesa de control por localStorage.
 function DisplayView() {
@@ -54,6 +58,8 @@ function ControlApp() {
     return () => clearInterval(id);
   }, [state.clock.running]);
 
+  const liveShare = useLiveShare(state);
+  const [showShare, setShowShare] = useState(false);
   const live = state.phase === "live";
   const reset = () =>
     window.confirm("¿Empezar un partido nuevo? Se borra el actual.") && dispatch({ type: "RESET" });
@@ -67,6 +73,14 @@ function ControlApp() {
           </h1>
           <Button onClick={() => window.open(DEMO ? "?demo&tablero" : "?tablero", "tablero-publico", "noopener")} title="Abre el tablero en otra ventana para proyectar">
             📺 Tablero
+          </Button>
+          <Button
+            aria-expanded={showShare}
+            onClick={() => setShowShare((v) => !v)}
+            className={liveShare.share ? "!border-emerald-500 !text-emerald-300" : ""}
+            title="Mostrar el tablero en otro dispositivo"
+          >
+            📡 En vivo{liveShare.share ? ` · ${liveShare.share.code}` : ""}
           </Button>
           <Button
             aria-pressed={state.config.sound}
@@ -88,6 +102,7 @@ function ControlApp() {
       )}
 
       <main className="mx-auto max-w-6xl px-3 py-4">
+        {showShare && <SharePanel live={liveShare} />}
         {state.phase === "setup" && <SetupView state={state} dispatch={dispatch} />}
         {state.phase === "live" && <ControlView state={state} dispatch={dispatch} />}
         {state.phase === "ended" && <FinalView state={state} dispatch={dispatch} />}
@@ -97,5 +112,6 @@ function ControlApp() {
 }
 
 export default function App() {
+  if (remoteCode.length >= 4) return <RemoteDisplayView code={remoteCode} />;
   return isDisplay ? <DisplayView /> : <ControlApp />;
 }
