@@ -3,6 +3,7 @@ import { initialState, reducer } from "./game";
 const ROSTERS = {
   A: {
     name: "Halcones",
+    staff: { coach: "M. Luna", assistant: "P. Giménez", trainer: "S. Ortiz" },
     players: [
       [4, "Acosta"], [5, "Benítez"], [7, "Cardozo"], [8, "Domínguez"], [9, "Espíndola"],
       [10, "Ferreyra"], [11, "Godoy"], [12, "Herrera"], [13, "Ibarra"], [14, "Ledesma"],
@@ -10,6 +11,7 @@ const ROSTERS = {
   },
   B: {
     name: "Tigres",
+    staff: { coach: "D. Ríos", assistant: "L. Campos", trainer: "A. Medrano" },
     players: [
       [4, "Maidana"], [5, "Navarro"], [6, "Ojeda"], [8, "Paredes"], [10, "Quiroga"],
       [11, "Rojas"], [12, "Sosa"], [13, "Toledo"], [14, "Vera"], [15, "Zárate"],
@@ -33,6 +35,8 @@ export function buildDemoState() {
     run({ type: "SET_TEAM_NAME", team, name: ROSTERS[team].name });
     for (const [number, name] of ROSTERS[team].players)
       run({ type: "ADD_PLAYER", team, number: String(number), name });
+    for (const [role, value] of Object.entries(ROSTERS[team].staff)) run({ type: "SET_STAFF", team, role, value });
+    run({ type: "SET_CAPTAIN", team, id: s.teams[team].players[1].id });
   }
   run({ type: "SET_CONFIG", config: { referee: "R. Medina" } });
   run({ type: "START_MATCH" });

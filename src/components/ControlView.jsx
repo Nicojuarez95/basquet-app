@@ -7,6 +7,7 @@ import {
   MAX_FOULS,
   MAX_ON_COURT,
   SHOT_FULL,
+  STAFF_ROLES,
   SHOT_SHORT,
   computeStats,
   liveClock,
@@ -71,7 +72,10 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
                 {p.number}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold leading-tight text-white">{p.name}</div>
+                <div className="truncate text-sm font-semibold leading-tight text-white">
+                  {p.name}
+                  {data.captainId === p.id && <span className="ml-1 text-xs font-black text-amber-400" title="Capitán">(C)</span>}
+                </div>
                 <div className="mt-1 flex items-center gap-2">
                   <FoulDots count={s.fouls} size="0.5rem" />
                   <span className="num truncate text-[11px] leading-none text-slate-400" title="Tiros libres, dobles y triples convertidos">
@@ -111,7 +115,10 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
           return (
             <li key={p.id} className="flex items-center gap-1.5 rounded-lg bg-slate-950/60 p-1 pl-2 text-sm">
               <span className="num w-5 font-bold text-slate-300">{p.number}</span>
-              <span className={`min-w-0 flex-1 truncate ${out ? "text-slate-500 line-through" : "text-slate-200"}`}>{p.name}</span>
+              <span className={`min-w-0 flex-1 truncate ${out ? "text-slate-500 line-through" : "text-slate-200"}`}>
+                {p.name}
+                {data.captainId === p.id && <span className="ml-1 text-xs font-black text-amber-400" title="Capitán">(C)</span>}
+              </span>
               <FoulDots count={s.fouls} size="0.4rem" />
               <span className="num w-6 text-right text-slate-300">{s.points}</span>
               {out ? (
@@ -299,6 +306,16 @@ export default function ControlView({ state, dispatch }) {
   );
 }
 
+function StaffLine({ team }) {
+  const items = STAFF_ROLES.map(([role, label]) => [label, team.staff?.[role]?.trim()]).filter(([, v]) => v);
+  if (!items.length) return null;
+  return (
+    <p className="mt-3 border-t border-slate-800 pt-2 text-xs text-slate-400">
+      {items.map(([label, value]) => `${label}: ${value}`).join(" · ")}
+    </p>
+  );
+}
+
 export function FinalView({ state, dispatch }) {
   const stats = useMemo(() => computeStats(state), [state]);
   const { A, B } = state.teams;
@@ -321,6 +338,7 @@ export function FinalView({ state, dispatch }) {
           <Card key={t} className={TEAM_STYLE[t].border}>
             <h3 className={`mb-2 font-black uppercase ${TEAM_STYLE[t].text}`}>{state.teams[t].name}</h3>
             <BoxScore state={state} stats={stats} team={t} />
+            <StaffLine team={state.teams[t]} />
           </Card>
         ))}
       </div>
