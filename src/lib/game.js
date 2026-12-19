@@ -301,6 +301,17 @@ export function reducer(s, a) {
       };
     }
 
+    case "REMOVE_EVENT": {
+      // Anula una jugada puntual (puntos, falta o tiempo muerto) sin tocar las demás.
+      const index = s.events.findIndex((e) => e.id === a.id);
+      if (index < 0 || s.events[index].type === "sub") return s;
+      return {
+        ...s,
+        events: s.events.filter((e) => e.id !== a.id),
+        undo: s.undo.map((u) => (u.n > index ? { ...u, n: u.n - 1 } : u)),
+      };
+    }
+
     /* --- períodos --- */
     case "NEXT_PERIOD": {
       const period = s.period + 1;

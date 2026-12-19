@@ -69,5 +69,5 @@ export function buildDemoState() {
     run({ type: "FOUL", team: "B", playerId: loaded });
   }
   run({ type: "SHOT_SET", ms: 14000 });
-  return { ...s, possession: "A", undo: [] };
+  return { ...s, possession: "A" };
 }

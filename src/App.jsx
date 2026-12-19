@@ -65,11 +65,6 @@ function ControlApp() {
           <h1 className="mr-auto text-base font-black uppercase tracking-wider text-amber-400 sm:text-lg">
             🏀 Mesa de control
           </h1>
-          {live && (
-            <Button variant="warn" disabled={!state.undo.length} onClick={() => dispatch({ type: "UNDO" })}>
-              ↩ Deshacer
-            </Button>
-          )}
           <Button onClick={() => window.open(DEMO ? "?demo&tablero" : "?tablero", "tablero-publico", "noopener")} title="Abre el tablero en otra ventana para proyectar">
             📺 Tablero
           </Button>

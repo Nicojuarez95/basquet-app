@@ -113,7 +113,7 @@ export function BoxScore({ state, stats, team }) {
   );
 }
 
-export function PlayLog({ state, limit }) {
+export function PlayLog({ state, limit, onRemove }) {
   const events = [...state.events].reverse();
   const shown = limit ? events.slice(0, limit) : events;
   if (!events.length) return <p className="text-sm text-slate-500">Todavía no hay jugadas.</p>;
@@ -125,7 +125,17 @@ export function PlayLog({ state, limit }) {
             {periodShort(e.period)} {formatGameClock(e.gameMs)}
           </span>
           <span className={`shrink-0 text-xs font-bold ${TEAM_STYLE[e.team].text}`}>{state.teams[e.team].name}</span>
-          <span className="text-slate-200">{describeEvent(state, e)}</span>
+          <span className="min-w-0 flex-1 text-slate-200">{describeEvent(state, e)}</span>
+          {onRemove && e.type !== "sub" && (
+            <button
+              type="button"
+              onClick={() => onRemove(e)}
+              className="shrink-0 self-center rounded-md px-2 py-1 text-xs font-bold text-slate-400 hover:bg-red-600 hover:text-white"
+              aria-label={`Anular: ${describeEvent(state, e)}`}
+            >
+              Anular
+            </button>
+          )}
         </li>
       ))}
     </ol>
