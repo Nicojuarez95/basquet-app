@@ -247,8 +247,9 @@ export default function ControlView({ state, dispatch }) {
                 onClick={() => dispatch({ type: "POSSESSION", team: t })}
                 className={state.possession === t ? "!border-red-500 !bg-red-600 !text-white" : ""}
                 title={`Flecha de posesión para ${state.teams[t].name}`}
+                aria-label={`Flecha de posesión para ${state.teams[t].name}`}
               >
-                {t === "A" ? "◀ Flecha" : "Flecha ▶"}
+                <span className="text-lg leading-none">{t === "A" ? "◀" : "▶"}</span>
               </Button>
             ))}
           </div>

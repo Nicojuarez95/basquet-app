@@ -73,11 +73,9 @@ function TeamColumn({ name, score, fouls, timeoutsUsed, timeoutsMax, hasPossessi
       <Led value={String(score).padStart(2, "0")} color="red" height={u(8.5)} label={`${name}: ${score} puntos`} />
       <div
         className="w-full truncate text-center font-black uppercase leading-none text-slate-100"
-        style={{ fontSize: u(Math.min(2.6, 22 / ((name || "").length + 2))), letterSpacing: "0.04em" }}
+        style={{ fontSize: u(Math.min(2.6, 20 / Math.max((name || "").length, 1))), letterSpacing: "0.04em" }}
       >
-        {hasPossession && side === "right" && <span style={{ color: LED_COLORS.red }}>◀ </span>}
         {name || "—"}
-        {hasPossession && side === "left" && <span style={{ color: LED_COLORS.red }}> ▶</span>}
       </div>
       <div className="flex flex-col items-center" style={{ gap: u(0.6) }}>
         <Led value={String(fouls)} color={fouls >= 4 ? "red" : "amber"} height={u(4.5)} label={`${fouls} faltas de equipo`} />
@@ -114,7 +112,29 @@ export default function Board({ state, compact = false }) {
               hasPossession={state.possession === "A"}
               side="left"
             />
-            <div className="flex flex-col items-center" style={{ gap: u(0.8), paddingTop: u(9.5) }}>
+            <div className="flex flex-col items-center" style={{ gap: u(0.8) }}>
+              {/* Flecha de posesión, entre los dos marcadores */}
+              <div
+                className="flex items-center justify-center leading-none"
+                style={{ height: u(8.5), gap: u(0.6), fontSize: u(3.4), marginBottom: u(0.6) }}
+                role="img"
+                aria-label={state.possession ? `Posesión: ${state.teams[state.possession].name}` : "Sin flecha de posesión"}
+              >
+                {["A", "B"].map((t) => {
+                  const lit = state.possession === t;
+                  return (
+                    <span
+                      key={t}
+                      style={{
+                        color: lit ? LED_COLORS.red : "#1e293b",
+                        textShadow: lit ? `0 0 0.5em ${LED_COLORS.red}` : "none",
+                      }}
+                    >
+                      {t === "A" ? "◀" : "▶"}
+                    </span>
+                  );
+                })}
+              </div>
               <Led value={String(overtime ? state.period - 4 : state.period)} color="green" height={u(5)} label={`Período ${state.period}`} />
               <Label size={1.1}>{overtime ? "Prórroga" : "Cuarto"}</Label>
             </div>
