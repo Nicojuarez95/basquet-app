@@ -41,3 +41,16 @@ export function buzzer(durationMs = 1200, freq = 520) {
     /* el navegador bloqueó el audio */
   }
 }
+
+// true mientras la pantalla cumple la media query (por ejemplo, un celular).
+export function useMedia(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}

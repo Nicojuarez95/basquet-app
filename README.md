@@ -18,3 +18,19 @@ npm run build   # genera dist/
 ```
 
 Hecho con React, Vite y Tailwind.
+
+## Tablero en vivo en otro dispositivo
+
+El botón **En vivo** de la mesa genera un código de partido. En otro dispositivo se abre `/?ver=CODIGO` y el tablero se actualiza solo (consulta una vez por segundo).
+
+Usa una función de Vercel (`api/match.js`) y una base Postgres en Neon. Necesita la variable de entorno `DATABASE_URL` en Vercel y esta tabla:
+
+```sql
+create table matches (
+  code text primary key check (code ~ '^[A-Z0-9]{4,8}$'),
+  key_hash text not null,
+  state jsonb not null,
+  sent_at bigint not null,
+  updated_at timestamptz not null default now()
+);
+```

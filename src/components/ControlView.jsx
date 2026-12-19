@@ -11,14 +11,77 @@ import {
   SHOT_SHORT,
   computeStats,
   describeEvent,
+  formatGameClock,
+  formatShotClock,
   liveClock,
   periodLabel,
+  periodShort,
   timeoutsAllowed,
 } from "../lib/game";
-import { buzzer } from "../lib/hooks";
+import { buzzer, useNow } from "../lib/hooks";
 import { exportPDF } from "../lib/pdf";
 
-function TeamPanel({ team, state, stats, dispatch, notify }) {
+function StatusStrip({ state, stats, dispatch, onMenu }) {
+  const now = useNow(state.clock.running);
+  const { gameMs, shotMs } = liveClock(state.clock, now);
+  const tmMax = timeoutsAllowed(state.period);
+
+  const side = (t) => {
+    const left = tmMax - stats.timeouts[t];
+    const fouls = stats.teamFouls[t];
+    return (
+      <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${t === "B" ? "flex-row-reverse" : ""}`}>
+        <span className={`min-w-0 flex-1 truncate text-sm font-black uppercase ${TEAM_STYLE[t].text} ${t === "B" ? "text-right" : ""}`}>
+          {state.teams[t].name}
+        </span>
+        <button
+          type="button"
+          disabled={left <= 0}
+          onClick={() => dispatch({ type: "TIMEOUT", team: t })}
+          aria-label={`Tiempo muerto ${state.teams[t].name}, quedan ${left}`}
+          className="num min-h-[36px] shrink-0 rounded-md border border-slate-700 bg-slate-800 px-2 text-xs font-bold text-slate-200 disabled:opacity-40 portrait:hidden"
+        >
+          TM {left}
+        </button>
+        <span
+          className={`num shrink-0 rounded-md px-1.5 py-1 text-xs font-bold ${fouls >= BONUS_FOULS ? "bg-red-600 text-white" : "bg-slate-800 text-slate-300"}`}
+          aria-label={`${fouls} faltas de equipo`}
+        >
+          F {fouls}
+        </span>
+        <span className="num w-11 shrink-0 text-center text-3xl font-black leading-none text-white" aria-label={`${state.teams[t].name}: ${stats.score[t]} puntos`}>
+          {stats.score[t]}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-1.5 py-1">
+      <button
+        type="button"
+        onClick={onMenu}
+        aria-label="Menú"
+        className="min-h-[36px] w-9 shrink-0 rounded-md border border-slate-700 bg-slate-800 text-lg leading-none text-slate-200"
+      >
+        ☰
+      </button>
+      {side("A")}
+      <div className="flex shrink-0 items-center gap-2 rounded-lg bg-black px-2.5 py-0.5 portrait:order-first portrait:w-full portrait:justify-center">
+        <span className="text-xs font-black text-emerald-400">{periodShort(state.period)}</span>
+        <span className="num text-2xl font-black leading-tight text-amber-400">{formatGameClock(gameMs)}</span>
+        {state.config.shotClock && (
+          <span className={`num text-lg font-black ${shotMs <= 5000 ? "text-red-500" : "text-emerald-400"}`} aria-label={`Posesión ${formatShotClock(shotMs)}`}>
+            {formatShotClock(shotMs)}
+          </span>
+        )}
+      </div>
+      {side("B")}
+    </div>
+  );
+}
+
+function TeamPanel({ team, state, stats, dispatch, notify, compact }) {
   const [pendingIn, setPendingIn] = useState(null);
   const data = state.teams[team];
   const style = TEAM_STYLE[team];
@@ -45,8 +108,8 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
   const tmLeft = timeoutsAllowed(state.period) - stats.timeouts[team];
 
   return (
-    <Card className={`${style.border} min-h-0 !p-3 md:overflow-y-auto`}>
-      <div className="mb-2 flex items-center gap-2">
+    <Card className={`${style.border} min-h-0 ${compact ? "!p-1 landscape:overflow-y-auto" : "!p-3 md:overflow-y-auto"}`}>
+      <div className={compact ? "mb-1 flex items-center gap-2 px-1 landscape:hidden" : "mb-2 flex items-center gap-2"}>
         <h3 className={`min-w-0 flex-1 truncate text-base font-black uppercase tracking-wide ${style.text}`}>{data.name}</h3>
         <span className="num text-xs font-bold text-slate-400">{court.length}/{MAX_ON_COURT} en cancha</span>
         <Button disabled={tmLeft <= 0} onClick={() => dispatch({ type: "TIMEOUT", team })} className="!min-h-[36px] text-xs">
@@ -63,12 +126,17 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
         </div>
       )}
 
-      <ul className="space-y-1.5">
+      <ul className={compact ? "space-y-1" : "space-y-1.5"}>
         {court.length === 0 && <li className="text-sm text-slate-500">No hay jugadores en cancha.</li>}
         {court.map((p) => {
           const s = stats.players[p.id];
           return (
-            <li key={p.id} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1.5">
+            <li
+              key={p.id}
+              className={`flex items-center gap-1.5 rounded-xl bg-slate-950 ${
+                compact ? "p-0.5 [&_button]:!min-h-[36px]" : "flex-wrap border border-slate-800 p-1.5"
+              }`}
+            >
               <span className={`num grid h-9 w-9 shrink-0 place-items-center rounded-md text-sm font-black text-white ${style.badge}`}>
                 {p.number}
               </span>
@@ -86,11 +154,11 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
               </div>
               <span className="num w-8 text-right text-xl font-black text-white" aria-label={`${s.points} puntos`}>{s.points}</span>
               {pendingIn ? (
-                <Button variant="go" className="w-full sm:w-auto" onClick={() => swap(p)}>
+                <Button variant="go" className={compact ? "" : "w-full sm:w-auto"} onClick={() => swap(p)}>
                   Sale #{p.number}
                 </Button>
               ) : (
-                <div className="flex w-full gap-1 sm:w-auto">
+                <div className={compact ? "flex shrink-0 gap-1 [&>button]:!w-9 [&>button]:!flex-none [&>button]:!px-0 [&>button:nth-child(4)]:!w-12" : "flex w-full gap-1 sm:w-auto"}>
                   {[1, 2, 3].map((pts) => (
                     <Button key={pts} className="num flex-1 !px-0 text-base sm:w-10 sm:flex-none" onClick={() => dispatch({ type: "SCORE", team, playerId: p.id, pts })}>
                       +{pts}
@@ -142,7 +210,7 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
   );
 }
 
-export default function ControlView({ state, dispatch }) {
+export default function ControlView({ state, dispatch, compact = false, onMenu }) {
   const stats = useMemo(() => computeStats(state), [state]);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
@@ -212,25 +280,29 @@ export default function ControlView({ state, dispatch }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:h-[calc(100dvh-5rem)]">
-      <div className="mx-auto w-full shrink-0 md:max-w-[calc(42dvh*2.14)]">
-        <Board state={state} compact />
-      </div>
+      <div className={compact ? "flex flex-col gap-1.5 landscape:h-[calc(100dvh-0.75rem)]" : "flex flex-col gap-3 md:h-[calc(100dvh-5rem)]"}>
+      {compact ? (
+        <StatusStrip state={state} stats={stats} dispatch={dispatch} onMenu={onMenu} />
+      ) : (
+        <div className="mx-auto w-full shrink-0 md:max-w-[calc(42dvh*2.14)]">
+          <Board state={state} compact />
+        </div>
+      )}
 
-      <Card className="shrink-0 !p-2.5">
-        <div className="flex flex-wrap items-stretch gap-2">
+      <Card className={compact ? "shrink-0 !p-1" : "shrink-0 !p-2.5"}>
+        <div className={compact ? "flex items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0 [&_.bar-label]:hidden [&_button]:whitespace-nowrap [&_button]:!px-2.5" : "flex flex-wrap items-stretch gap-2"}>
           <Button
             variant={clock.running ? "warn" : "go"}
             onClick={toggleClock}
             disabled={!clock.running && clock.remainingMs <= 0}
-            className="min-w-[9rem] flex-1 py-3 text-lg uppercase tracking-wider sm:flex-none"
+            className={compact ? "min-w-[6.5rem] uppercase tracking-wider" : "min-w-[9rem] flex-1 py-3 text-lg uppercase tracking-wider sm:flex-none"}
           >
             {clock.running ? "⏸ Pausar" : "▶ Iniciar"}
           </Button>
 
           {config.shotClock && (
-            <div className="flex items-center gap-1 rounded-xl border border-slate-700 p-1" role="group" aria-label="Reloj de posesión">
-              <span className="px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Posesión</span>
+            <div className={`flex items-center gap-1 rounded-xl border border-slate-700 p-1 ${compact ? "[&_button]:!text-emerald-300" : ""}`} role="group" aria-label="Reloj de posesión">
+              <span className="bar-label px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Posesión</span>
               <Button className="num text-base" onClick={() => act({ type: "SHOT_SET", ms: SHOT_FULL })} title="Atajo: R">24</Button>
               <Button className="num text-base" onClick={() => act({ type: "SHOT_SET", ms: SHOT_SHORT })} title="Atajo: T">14</Button>
               <Button className="num px-2.5" onClick={() => act({ type: "SHOT_ADJUST", deltaMs: -1000 })} aria-label="Restar un segundo a la posesión">−1s</Button>
@@ -238,8 +310,8 @@ export default function ControlView({ state, dispatch }) {
             </div>
           )}
 
-          <div className="flex items-center gap-1 rounded-xl border border-slate-700 p-1" role="group" aria-label="Corregir reloj de juego">
-            <span className="px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Reloj</span>
+          <div className={`flex items-center gap-1 rounded-xl border border-slate-700 p-1 ${compact ? "order-last [&_button]:!text-amber-300" : ""}`} role="group" aria-label="Corregir reloj de juego">
+            <span className="bar-label px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Reloj</span>
             {[
               ["−1m", -60000],
               ["−1s", -1000],
@@ -269,17 +341,18 @@ export default function ControlView({ state, dispatch }) {
 
           <Button
             variant="warn"
+            aria-label="Deshacer"
             disabled={!state.undo.length}
             onClick={() => dispatch({ type: "UNDO" })}
             title={lastEvent ? `Deshace: ${describeEvent(state, lastEvent)} (atajo: Ctrl+Z)` : "No hay nada para deshacer"}
           >
-            ↩ Deshacer
+            {compact ? "↩" : "↩ Deshacer"}
           </Button>
           <Button onClick={() => buzzer(1200)} title="Hacer sonar la chicharra (atajo: B)" aria-label="Hacer sonar la chicharra">
-            📣 Chicharra
+            {compact ? "📣" : "📣 Chicharra"}
           </Button>
 
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className={compact ? "flex gap-1.5" : "ml-auto flex flex-wrap gap-2"}>
             {lastRegular && tied ? (
               <>
                 <Button variant="primary" onClick={nextPeriod}>Jugar prórroga</Button>
@@ -288,16 +361,16 @@ export default function ControlView({ state, dispatch }) {
             ) : lastRegular ? (
               <Button variant="primary" onClick={endMatch}>Finalizar partido</Button>
             ) : (
-              <Button variant="primary" onClick={nextPeriod}>Siguiente cuarto</Button>
+              <Button variant="primary" onClick={nextPeriod}>{compact ? "Sig. cuarto" : "Siguiente cuarto"}</Button>
             )}
           </div>
         </div>
 
       </Card>
 
-      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-2">
-        <TeamPanel team="A" state={state} stats={stats} dispatch={dispatch} notify={notify} />
-        <TeamPanel team="B" state={state} stats={stats} dispatch={dispatch} notify={notify} />
+      <div className={compact ? "grid min-h-0 flex-1 gap-1.5 landscape:grid-cols-2" : "grid min-h-0 flex-1 gap-3 md:grid-cols-2"}>
+        <TeamPanel team="A" state={state} stats={stats} dispatch={dispatch} notify={notify} compact={compact} />
+        <TeamPanel team="B" state={state} stats={stats} dispatch={dispatch} notify={notify} compact={compact} />
       </div>
       </div>
 
