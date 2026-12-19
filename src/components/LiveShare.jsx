@@ -1,16 +1,62 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Board from "./Board";
 import { Button, Card } from "./Shared";
-import { clearShare, createShare, fetchMatch, loadOrCreateShare, normalizeCode, pushMatch, viewerUrl } from "../lib/remote";
+import {
+  adoptShare,
+  clearShare,
+  createShare,
+  fetchMatch,
+  loadOrCreateShare,
+  normalizeCode,
+  pushMatch,
+  resetTvCode,
+  scorerUrl,
+  viewerUrl,
+} from "../lib/remote";
 
-// Sube el partido al servidor cada vez que cambia, para que otros dispositivos vean el tablero.
+// Código QR en SVG; la librería se carga recién cuando hace falta.
+function Qr({ value, className = "" }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    let alive = true;
+    import("qrcode")
+      .then((QRCode) => QRCode.toString(value, { type: "svg", margin: 1, errorCorrectionLevel: "M" }))
+      .then((out) => alive && setSvg(out))
+      .catch(() => alive && setSvg(""));
+    return () => {
+      alive = false;
+    };
+  }, [value]);
+  return (
+    <div
+      role="img"
+      aria-label="Código QR"
+      className={`overflow-hidden rounded-lg bg-white [&>svg]:block [&>svg]:h-full [&>svg]:w-full ${className}`}
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}
+
+// Sube el partido al servidor cada vez que cambia, para que otras pantallas vean el tablero.
 export function useLiveShare(state) {
-  const [share, setShare] = useState(loadOrCreateShare);
-  const [status, setStatus] = useState("idle"); // idle | ok | error
+  const [share, setShare] = useState(() => {
+    // Si la mesa se abrió escaneando el QR de una tele, toma el código de esa tele.
+    const fromTv = normalizeCode(new URLSearchParams(window.location.search).get("mesa"));
+    return fromTv.length >= 4 ? adoptShare(fromTv) : loadOrCreateShare();
+  });
+  const [status, setStatus] = useState("idle"); // idle | ok | error | taken
   const stateRef = useRef(state);
   stateRef.current = state;
   const busy = useRef(false);
   const dirty = useRef(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("mesa")) {
+      url.searchParams.delete("mesa");
+      window.history.replaceState(null, "", url);
+    }
+  }, []);
 
   const send = useCallback(async () => {
     if (!share) return;
@@ -25,8 +71,8 @@ export function useLiveShare(state) {
         await pushMatch(share, stateRef.current);
       } while (dirty.current);
       setStatus("ok");
-    } catch {
-      setStatus("error");
+    } catch (e) {
+      setStatus(e.status === 403 ? "taken" : "error");
     } finally {
       busy.current = false;
     }
@@ -45,33 +91,41 @@ export function useLiveShare(state) {
     return () => clearInterval(id);
   }, [share, state.clock.running, send]);
 
+  const change = (next) => {
+    setStatus("idle");
+    setShare(next);
+  };
+
   return {
     share,
     status,
-    start: () => setShare(createShare()),
+    start: () => change(createShare()),
+    adopt: (code) => change(adoptShare(code)),
     stop: () => {
       clearShare();
-      setShare(null);
-      setStatus("idle");
+      change(null);
     },
   };
 }
 
-function CodeForm({ label = "Ver tablero" }) {
+function CodeForm({ label, onSubmit }) {
   const [code, setCode] = useState("");
   return (
     <form
       className="flex gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (code.length >= 4) window.location.href = `/?ver=${code}`;
+        if (code.length >= 4) {
+          onSubmit(code);
+          setCode("");
+        }
       }}
     >
       <input
         value={code}
         onChange={(e) => setCode(normalizeCode(e.target.value))}
         placeholder="Código"
-        aria-label="Código del partido"
+        aria-label="Código"
         autoCapitalize="characters"
         autoComplete="off"
         className="num min-h-[44px] w-32 rounded-lg border border-slate-700 bg-slate-950 px-3 text-center text-lg uppercase tracking-widest text-white focus:border-slate-400 focus:outline-none"
@@ -81,10 +135,18 @@ function CodeForm({ label = "Ver tablero" }) {
   );
 }
 
+const STATUS_TEXT = {
+  ok: "● Transmitiendo en vivo",
+  idle: "Conectando…",
+  error: "Sin conexión: reintenta solo cada unos segundos.",
+  taken: "Esa pantalla ya está vinculada a otro dispositivo. En la tele tocá «Nuevo código» y volvé a vincular.",
+};
+
 export function SharePanel({ live }) {
-  const { share, status, start, stop } = live;
+  const { share, status, start, stop, adopt } = live;
   const [copied, setCopied] = useState(false);
   const url = share ? viewerUrl(share.code) : "";
+  const bad = status === "error" || status === "taken";
 
   const copy = async () => {
     try {
@@ -100,72 +162,111 @@ export function SharePanel({ live }) {
     <Card className="mb-4 border-emerald-500/40">
       <div className="grid gap-5 md:grid-cols-2">
         <div>
-          <h2 className="mb-1 text-sm font-bold uppercase tracking-wider text-emerald-400">
-            Tablero en otra pantalla
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-emerald-400">
+            Mostrar el tablero en otra pantalla
           </h2>
           {share ? (
             <>
-              <p className="text-sm text-slate-300">
-                Código de este partido. En la PC, tele o proyector abrí el link, o entrá a la app y cargá el código:
-              </p>
-              <p className="num my-2 text-4xl font-black tracking-[0.3em] text-white">{share.code}</p>
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  value={url}
-                  aria-label="Link del tablero en vivo"
-                  onFocus={(e) => e.target.select()}
-                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-200"
-                />
-                <Button variant="go" onClick={copy}>{copied ? "Copiado" : "Copiar link"}</Button>
+              <div className="flex gap-3">
+                <Qr value={url} className="h-28 w-28 shrink-0" />
+                <div className="min-w-0 flex-1 text-sm text-slate-300">
+                  <p>Escaneá el QR con la otra pantalla, o abrí el link.</p>
+                  <p className="num my-1 text-3xl font-black tracking-[0.25em] text-white">{share.code}</p>
+                  <Button variant="go" onClick={copy} className="!min-h-[36px]">{copied ? "Copiado" : "Copiar link"}</Button>
+                </div>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-                <span role="status" className={status === "error" ? "font-semibold text-red-400" : "text-slate-400"}>
-                  {status === "ok" && "● Transmitiendo en vivo"}
-                  {status === "idle" && "Conectando…"}
-                  {status === "error" && "Sin conexión: reintenta solo cada unos segundos."}
+              <p className="mt-2 break-all text-xs text-slate-500">{url}</p>
+              <div className="mt-2 flex items-start justify-between gap-3 text-sm">
+                <span role="status" className={bad ? "font-semibold text-red-400" : "text-slate-400"}>
+                  {STATUS_TEXT[status]}
                 </span>
-                <button type="button" onClick={stop} className="min-h-[36px] font-semibold text-slate-300 underline underline-offset-2">
+                <button type="button" onClick={stop} className="min-h-[36px] shrink-0 font-semibold text-slate-300 underline underline-offset-2">
                   Dejar de transmitir
                 </button>
               </div>
+              {status === "taken" && <Button className="mt-2" onClick={start}>Usar un código propio</Button>}
             </>
           ) : (
             <>
               <p className="mb-3 text-sm text-slate-300">
-                Manejá el partido desde acá (por ejemplo, el celu) y mostrá el tablero en una PC, tele o proyector.
-                Se actualiza solo, desde cualquier red.
+                Manejá el partido desde acá y mostrá el tablero en una tele, PC o proyector. Se actualiza solo.
               </p>
               <Button variant="go" onClick={start}>Transmitir en vivo</Button>
             </>
           )}
+
+          <div className="mt-4 border-t border-slate-800 pt-3">
+            <p className="mb-2 text-sm text-slate-300">
+              <strong className="text-white">¿La tele muestra un código?</strong> Escaneá su QR con la cámara, o cargalo acá:
+            </p>
+            <CodeForm label="Vincular tele" onSubmit={adopt} />
+          </div>
         </div>
+
         <div className="border-t border-slate-800 pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
-          <h2 className="mb-1 text-sm font-bold uppercase tracking-wider text-slate-300">
-            Ver el tablero de otro partido
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-300">
+            Usar este dispositivo solo como tablero
           </h2>
-          <p className="mb-3 text-sm text-slate-400">Cargá el código que muestra el planillero.</p>
-          <CodeForm />
+          <p className="mb-3 text-sm text-slate-400">
+            Para la tele o la PC que va a ver la gente. Muestra un QR: lo escaneás con el celu del planillero y queda vinculado.
+          </p>
+          <Button variant="primary" onClick={() => (window.location.href = "/?tv")}>Esta pantalla es el tablero</Button>
+          <p className="mb-2 mt-4 text-sm text-slate-400">O cargá el código que muestra el planillero:</p>
+          <CodeForm label="Ver tablero" onSubmit={(code) => (window.location.href = `/?ver=${code}`)} />
         </div>
       </div>
     </Card>
   );
 }
 
+// Pantalla de espera de una tele: muestra el QR para que el planillero la vincule sin escribir nada.
+function PairingScreen({ code }) {
+  const host = window.location.host;
+  return (
+    <main className="grid min-h-screen place-items-center bg-black p-6 text-slate-100">
+      <div className="flex max-w-4xl flex-wrap items-center justify-center gap-10">
+        <Qr value={scorerUrl(code)} className="h-[min(60vh,22rem)] w-[min(60vh,22rem)] shrink-0" />
+        <div className="max-w-md">
+          <p className="text-sm font-bold uppercase tracking-widest text-amber-400">Tablero listo</p>
+          <h1 className="mt-1 text-3xl font-black leading-tight">Escaneá el código con el celular que va a manejar el partido</h1>
+          <p className="mt-4 text-lg text-slate-300">Abrí la cámara, apuntá al código y tocá el link. Esta pantalla pasa a mostrar el tablero sola.</p>
+          <p className="mt-6 text-slate-400">
+            ¿No podés escanear? En el celular entrá a <strong className="text-white">{host}</strong>, tocá «En vivo» y cargá:
+          </p>
+          <p className="num mt-1 text-6xl font-black tracking-[0.25em] text-white">{code}</p>
+          <button
+            type="button"
+            onClick={() => {
+              resetTvCode();
+              window.location.reload();
+            }}
+            className="mt-6 min-h-[44px] text-sm font-semibold text-slate-400 underline underline-offset-2"
+          >
+            Nuevo código
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 // Tablero para la gente, visto desde otro dispositivo: consulta el servidor una vez por segundo.
-export function RemoteDisplayView({ code }) {
+// Con `pairing`, mientras nadie se vincule muestra el QR en vez de un error.
+export function RemoteDisplayView({ code, pairing = false }) {
   const [view, setView] = useState({ status: "loading", state: null, offsetMs: 0 });
   const best = useRef({ sentAt: 0, roundTripMs: Infinity });
 
   useEffect(() => {
     let alive = true;
     let timer;
+    let found = false;
     const tick = async () => {
       try {
         const data = await fetchMatch(code, best.current.sentAt);
         if (!alive) return;
         if (!data) setView((v) => ({ ...v, status: v.state ? "error" : "missing" }));
         else {
+          found = true;
           const fresh = data.sentAt !== best.current.sentAt;
           // La corrección de hora se toma de la consulta más rápida de cada versión.
           const better = fresh || data.roundTripMs < best.current.roundTripMs;
@@ -179,7 +280,7 @@ export function RemoteDisplayView({ code }) {
       } catch {
         if (alive) setView((v) => ({ ...v, status: "error" }));
       }
-      if (alive) timer = setTimeout(tick, document.hidden ? 5000 : 1000);
+      if (alive) timer = setTimeout(tick, document.hidden ? 5000 : found ? 1000 : 2000);
     };
     tick();
     return () => {
@@ -189,6 +290,7 @@ export function RemoteDisplayView({ code }) {
   }, [code]);
 
   if (!view.state) {
+    if (pairing) return <PairingScreen code={code} />;
     return (
       <main className="grid min-h-screen place-items-center bg-black p-4 text-slate-100">
         <div className="max-w-sm text-center">
@@ -197,10 +299,10 @@ export function RemoteDisplayView({ code }) {
           {view.status === "missing" && (
             <>
               <p className="mb-1 text-lg font-bold">No hay ningún partido con el código {code}.</p>
-              <p className="mb-4 text-sm text-slate-400">
-                Revisá el código, o pedile al planillero que toque «En vivo» y «Transmitir en vivo».
-              </p>
-              <div className="flex justify-center"><CodeForm label="Probar" /></div>
+              <p className="mb-4 text-sm text-slate-400">Revisá el código que muestra el planillero y probá de nuevo.</p>
+              <div className="flex justify-center">
+                <CodeForm label="Probar" onSubmit={(c) => (window.location.href = `/?ver=${c}`)} />
+              </div>
             </>
           )}
         </div>

@@ -6,12 +6,14 @@ import { RemoteDisplayView, SharePanel, useLiveShare } from "./components/LiveSh
 import SetupView from "./components/SetupView";
 import { Button } from "./components/Shared";
 import { buildDemoState } from "./lib/demo";
-import { normalizeCode } from "./lib/remote";
+import { normalizeCode, tvCode } from "./lib/remote";
 import { DEMO, HEARTBEAT_KEY, STORAGE_KEY, initialState, loadState, reducer, saveState } from "./lib/game";
 
 const params = new URLSearchParams(window.location.search);
 const isDisplay = params.has("tablero");
 const remoteCode = normalizeCode(params.get("ver"));
+const isTv = params.has("tv");
+const BOARD_PREF_KEY = "basquet_mesa_tablero_v1"; // "on" | "off"; sin valor = según el tamaño de pantalla
 
 // Vista pública: solo el tablero, sincronizado con la mesa de control por localStorage.
 function DisplayView() {
@@ -62,7 +64,14 @@ function ControlApp() {
   const liveShare = useLiveShare(state);
   const [showShare, setShowShare] = useState(false);
   // En celular el planillero ve solo datos y controles; el tablero LED queda para la otra pantalla.
-  const compact = useMedia("(max-width: 767px), (max-height: 560px)");
+  const smallScreen = useMedia("(max-width: 767px), (max-height: 560px)");
+  const [boardPref, setBoardPref] = useState(() => localStorage.getItem(BOARD_PREF_KEY));
+  const compact = boardPref ? boardPref === "off" : smallScreen;
+  const toggleBoard = () => {
+    const next = compact ? "on" : "off";
+    localStorage.setItem(BOARD_PREF_KEY, next);
+    setBoardPref(next);
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const live = state.phase === "live";
   const slim = live && compact;
@@ -96,6 +105,11 @@ function ControlApp() {
           >
             {state.config.sound ? "🔊" : "🔇"}
           </Button>
+          {live && (
+            <Button onClick={toggleBoard} aria-pressed={!compact} title="Mostrar u ocultar el tablero en este dispositivo">
+              {compact ? "Ver tablero acá" : "Ocultar tablero"}
+            </Button>
+          )}
           {live && <Button variant="danger" onClick={reset}>Nuevo</Button>}
         </div>
       </header>
@@ -118,6 +132,7 @@ function ControlApp() {
 }
 
 export default function App() {
+  if (isTv) return <RemoteDisplayView code={tvCode()} pairing />;
   if (remoteCode.length >= 4) return <RemoteDisplayView code={remoteCode} />;
   return isDisplay ? <DisplayView /> : <ControlApp />;
 }

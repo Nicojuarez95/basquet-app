@@ -12,6 +12,7 @@ function random(length, chars) {
 
 export const normalizeCode = (text) => String(text || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 export const viewerUrl = (code) => `${window.location.origin}/?ver=${code}`;
+export const scorerUrl = (code) => `${window.location.origin}/?mesa=${code}`;
 
 export function loadShare() {
   try {
@@ -44,6 +45,28 @@ export function loadOrCreateShare() {
   return localStorage.getItem(OFF_KEY) ? null : createShare();
 }
 
+// La mesa toma el código que muestra una tele (escaneando su QR o cargándolo a mano).
+export function adoptShare(code) {
+  const current = loadShare();
+  if (current && current.code === code) return current;
+  const share = { code, key: random(32, "0123456789abcdef") };
+  localStorage.setItem(SHARE_KEY, JSON.stringify(share));
+  localStorage.removeItem(`${SHARE_KEY}_off`);
+  return share;
+}
+
+// Código propio de una pantalla que espera ser vinculada (modo tele).
+const TV_KEY = "basquet_tv_code_v1";
+export function tvCode() {
+  let code = normalizeCode(localStorage.getItem(TV_KEY));
+  if (code.length < 4) {
+    code = random(5, ALPHABET);
+    localStorage.setItem(TV_KEY, code);
+  }
+  return code;
+}
+export const resetTvCode = () => localStorage.removeItem(TV_KEY);
+
 export async function pushMatch(share, state) {
   const res = await fetch(API, {
     method: "POST",
@@ -51,7 +74,11 @@ export async function pushMatch(share, state) {
     // El historial de deshacer no hace falta para mostrar el tablero.
     body: JSON.stringify({ code: share.code, key: share.key, sentAt: Date.now(), state: { ...state, undo: [] } }),
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No se pudo enviar.");
+  if (!res.ok) {
+    const error = new Error((await res.json().catch(() => ({}))).error || "No se pudo enviar.");
+    error.status = res.status;
+    throw error;
+  }
 }
 
 // Devuelve { state?, sentAt, offsetMs } o null si el código no existe.
