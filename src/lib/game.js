@@ -17,7 +17,7 @@ const other = (t) => (t === "A" ? "B" : "A");
 
 export const initialState = () => ({
   phase: "setup", // setup | live | ended
-  config: { periodMinutes: 10, overtimeMinutes: 5, shotClock: true, sound: true },
+  config: { periodMinutes: 10, overtimeMinutes: 5, shotClock: true, sound: true, referee: "" },
   teams: {
     A: { name: "Local", players: [] },
     B: { name: "Visita", players: [] },

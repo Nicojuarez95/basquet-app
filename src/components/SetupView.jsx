@@ -159,6 +159,16 @@ export default function SetupView({ state, dispatch }) {
             />
             Reloj de posesión (24 s)
           </label>
+          <label className="flex min-w-[14rem] flex-1 flex-col gap-1 text-slate-400">
+            Árbitro
+            <input
+              value={config.referee}
+              maxLength={60}
+              placeholder="Nombre del árbitro (opcional)"
+              onChange={(e) => dispatch({ type: "SET_CONFIG", config: { referee: e.target.value } })}
+              className="min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-white focus:border-slate-400 focus:outline-none"
+            />
+          </label>
         </div>
       </Card>
 

@@ -18,10 +18,12 @@ export async function exportPDF(state) {
   doc.setFontSize(9);
   doc.setTextColor(110);
   doc.text(new Date().toLocaleString("es-AR"), 14, 33);
+  const referee = (state.config.referee || "").trim();
+  if (referee) doc.text(`Árbitro: ${referee}`, 14, 38);
   doc.setTextColor(0);
 
   autoTable(doc, {
-    startY: 38,
+    startY: referee ? 43 : 38,
     head: [["Equipo", ...periods.map(periodShort), "Total"]],
     body: ["A", "B"].map((t) => [
       state.teams[t].name,

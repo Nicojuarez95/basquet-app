@@ -34,6 +34,7 @@ export function buildDemoState() {
     for (const [number, name] of ROSTERS[team].players)
       run({ type: "ADD_PLAYER", team, number: String(number), name });
   }
+  run({ type: "SET_CONFIG", config: { referee: "R. Medina" } });
   run({ type: "START_MATCH" });
 
   const play = (count) => {

@@ -247,8 +247,9 @@ export default function ControlView({ state, dispatch }) {
                 onClick={() => dispatch({ type: "POSSESSION", team: t })}
                 className={state.possession === t ? "!border-red-500 !bg-red-600 !text-white" : ""}
                 title={`Flecha de posesión para ${state.teams[t].name}`}
+                aria-label={`Flecha de posesión para ${state.teams[t].name}`}
               >
-                {t === "A" ? "◀ Flecha" : "Flecha ▶"}
+                <span className="text-lg leading-none">{t === "A" ? "◀" : "▶"}</span>
               </Button>
             ))}
           </div>
@@ -307,6 +308,9 @@ export function FinalView({ state, dispatch }) {
       <Card className="text-center">
         <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Final del partido</p>
         <h2 className="mt-1 text-2xl font-black text-amber-400">{winner ? `Ganó ${winner}` : "Empate"}</h2>
+        {state.config.referee?.trim() && (
+          <p className="mt-1 text-sm text-slate-400">Árbitro: {state.config.referee.trim()}</p>
+        )}
       </Card>
       <Board state={state} compact />
       <Card>
