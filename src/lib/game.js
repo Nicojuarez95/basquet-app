@@ -216,6 +216,12 @@ export function reducer(s, a) {
     }
     case "SHOT_SET":
       return { ...s, clock: setShot(s.clock, a.ms, now) };
+    case "SHOT_ADJUST": {
+      // Corrección manual del reloj de posesión, de a un segundo, entre 1 y 24.
+      const current = liveClock(s.clock, now).shotMs;
+      const ms = Math.min(SHOT_FULL, Math.max(1000, current + a.deltaMs));
+      return { ...s, clock: setShot(s.clock, ms, now) };
+    }
 
     /* --- juego --- */
     case "SCORE": {
