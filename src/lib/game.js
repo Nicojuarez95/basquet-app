@@ -15,12 +15,19 @@ export const SHOT_SHORT = 14000;
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 const other = (t) => (t === "A" ? "B" : "A");
 
+export const STAFF_ROLES = [
+  ["coach", "Entrenador"],
+  ["assistant", "Asistente"],
+  ["trainer", "Preparador físico"],
+];
+const emptyStaff = () => ({ coach: "", assistant: "", trainer: "" });
+
 export const initialState = () => ({
   phase: "setup", // setup | live | ended
   config: { periodMinutes: 10, overtimeMinutes: 5, shotClock: true, sound: true, referee: "" },
   teams: {
-    A: { name: "Local", players: [] },
-    B: { name: "Visita", players: [] },
+    A: { name: "Local", players: [], staff: emptyStaff(), captainId: null },
+    B: { name: "Visita", players: [], staff: emptyStaff(), captainId: null },
   },
   onCourt: { A: [], B: [] },
   period: 1, // 1-4 cuartos, 5+ prórrogas
@@ -152,6 +159,10 @@ export function reducer(s, a) {
     /* --- armado --- */
     case "SET_TEAM_NAME":
       return updateTeam(s, a.team, (t) => ({ ...t, name: a.name }));
+    case "SET_STAFF":
+      return updateTeam(s, a.team, (t) => ({ ...t, staff: { ...emptyStaff(), ...t.staff, [a.role]: a.value } }));
+    case "SET_CAPTAIN":
+      return updateTeam(s, a.team, (t) => ({ ...t, captainId: t.captainId === a.id ? null : a.id }));
     case "SET_CONFIG":
       return { ...s, config: { ...s.config, ...a.config } };
     case "ADD_PLAYER":
@@ -168,7 +179,11 @@ export function reducer(s, a) {
         ],
       }));
     case "REMOVE_PLAYER":
-      return updateTeam(s, a.team, (t) => ({ ...t, players: t.players.filter((p) => p.id !== a.id) }));
+      return updateTeam(s, a.team, (t) => ({
+        ...t,
+        players: t.players.filter((p) => p.id !== a.id),
+        captainId: t.captainId === a.id ? null : t.captainId,
+      }));
     case "TOGGLE_STARTER":
       return updateTeam(s, a.team, (t) => {
         const target = t.players.find((p) => p.id === a.id);
@@ -179,6 +194,7 @@ export function reducer(s, a) {
     case "QUICK_ROSTER":
       return updateTeam(s, a.team, (t) => ({
         ...t,
+        captainId: null,
         players: Array.from({ length: 12 }, (_, i) => ({
           id: uid() + i,
           number: String(i + 4),
@@ -318,6 +334,9 @@ export function loadState({ pauseIfRunning = false } = {}) {
       const seen = Number(localStorage.getItem(HEARTBEAT_KEY)) || s.clock.startedAt;
       s.clock = stopClock(s.clock, Math.max(seen, s.clock.startedAt));
     }
+    // Partidos guardados antes de que existiera el cuerpo técnico.
+    for (const t of ["A", "B"])
+      s.teams[t] = { captainId: null, ...s.teams[t], staff: { ...emptyStaff(), ...s.teams[t].staff } };
     return { ...initialState(), ...s, config: { ...initialState().config, ...s.config } };
   } catch {
     return null;

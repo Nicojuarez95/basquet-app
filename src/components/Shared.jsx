@@ -97,6 +97,7 @@ export function BoxScore({ state, stats, team }) {
                 <td className="py-1.5 text-left text-slate-200">
                   <span className="num mr-2 text-slate-400">#{p.number}</span>
                   {p.name}
+                  {state.teams[team].captainId === p.id && <span className="ml-1 text-xs font-black text-amber-400">(C)</span>}
                 </td>
                 <td className="num font-black text-white">{s.points}</td>
                 <td className="num text-slate-300">{s.ft}</td>

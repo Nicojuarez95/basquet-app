@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Button, Card, TEAM_STYLE } from "./Shared";
-import { MAX_ON_COURT } from "../lib/game";
+import { MAX_ON_COURT, STAFF_ROLES } from "../lib/game";
 
 function TeamSetup({ team, data, dispatch, title }) {
   const [number, setNumber] = useState("");
@@ -35,6 +35,24 @@ function TeamSetup({ team, data, dispatch, title }) {
         className="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-lg font-bold text-white focus:border-slate-400 focus:outline-none"
       />
 
+      <fieldset className="mb-4">
+        <legend className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Cuerpo técnico</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {STAFF_ROLES.map(([role, label]) => (
+            <label key={role} className="flex flex-col gap-1 text-xs text-slate-400">
+              {label}
+              <input
+                value={data.staff?.[role] ?? ""}
+                maxLength={40}
+                onChange={(e) => dispatch({ type: "SET_STAFF", team, role, value: e.target.value })}
+                className="min-h-[40px] min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-sm text-white focus:border-slate-400 focus:outline-none"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Jugadores</h3>
       <form onSubmit={add} className="flex gap-2">
         <input
           ref={numberRef}
@@ -61,7 +79,7 @@ function TeamSetup({ team, data, dispatch, title }) {
 
       <div className="mt-4 flex items-center justify-between text-xs text-slate-400">
         <span>
-          {data.players.length} jugadores · titulares {starters}/{MAX_ON_COURT}
+          {data.players.length} jugadores · titulares {starters}/{MAX_ON_COURT} · tocá C para el capitán
         </span>
         <button
           type="button"
@@ -85,6 +103,18 @@ function TeamSetup({ team, data, dispatch, title }) {
           <li key={p.id} className="flex items-center gap-2 rounded-lg bg-slate-950 p-1.5 pl-3">
             <span className="num w-7 font-bold text-white">{p.number}</span>
             <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{p.name}</span>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "SET_CAPTAIN", team, id: p.id })}
+              aria-pressed={data.captainId === p.id}
+              aria-label={`Capitán: ${p.name}`}
+              title="Marcar como capitán"
+              className={`min-h-[36px] w-9 rounded-md text-xs font-black ${
+                data.captainId === p.id ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-500 hover:text-slate-200"
+              }`}
+            >
+              C
+            </button>
             <button
               type="button"
               onClick={() => dispatch({ type: "TOGGLE_STARTER", team, id: p.id })}

@@ -1,4 +1,4 @@
-import { computeStats, describeEvent, formatGameClock, periodShort } from "./game";
+import { STAFF_ROLES, computeStats, describeEvent, formatGameClock, periodShort } from "./game";
 
 // jsPDF pesa bastante: se carga recién cuando se pide la planilla.
 export async function exportPDF(state) {
@@ -39,14 +39,29 @@ export async function exportPDF(state) {
     const y = doc.lastAutoTable.finalY + 10;
     doc.setFontSize(12);
     doc.text(state.teams[t].name, 14, y);
+    const team = state.teams[t];
+    const captain = team.players.find((pl) => pl.id === team.captainId);
+    const staff = [
+      ...STAFF_ROLES.map(([role, label]) => [label, team.staff?.[role]?.trim()]),
+      ["Capitán", captain ? `#${captain.number} ${captain.name}` : ""],
+    ]
+      .filter(([, v]) => v)
+      .map(([label, v]) => `${label}: ${v}`)
+      .join("   ·   ");
+    if (staff) {
+      doc.setFontSize(9);
+      doc.setTextColor(90);
+      doc.text(staff, 14, y + 5, { maxWidth: 182 });
+      doc.setTextColor(0);
+    }
     autoTable(doc, {
-      startY: y + 3,
+      startY: y + (staff ? 9 : 3),
       head: [["N°", "Jugador", "Pts", "TL", "2P", "3P", "Faltas", "Estado"]],
       body: state.teams[t].players.map((p) => {
         const s = stats.players[p.id];
         return [
           p.number,
-          p.name,
+          p.id === team.captainId ? `${p.name} (C)` : p.name,
           s.points,
           s.ft,
           s.fg2,
