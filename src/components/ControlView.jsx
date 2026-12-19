@@ -188,7 +188,8 @@ export default function ControlView({ state, dispatch }) {
       } else if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         dispatch({ type: "UNDO" });
-      } else if (config.shotClock && e.key.toLowerCase() === "r") act({ type: "SHOT_SET", ms: SHOT_FULL });
+      } else if (e.key.toLowerCase() === "b" && !e.repeat) buzzer(1200);
+      else if (config.shotClock && e.key.toLowerCase() === "r") act({ type: "SHOT_SET", ms: SHOT_FULL });
       else if (config.shotClock && e.key.toLowerCase() === "t") act({ type: "SHOT_SET", ms: SHOT_SHORT });
     };
     window.addEventListener("keydown", onKey);
@@ -260,6 +261,10 @@ export default function ControlView({ state, dispatch }) {
               </Button>
             ))}
           </div>
+
+          <Button onClick={() => buzzer(1200)} title="Hacer sonar la chicharra (atajo: B)" aria-label="Hacer sonar la chicharra">
+            📣 Chicharra
+          </Button>
 
           <div className="ml-auto flex flex-wrap gap-2">
             {lastRegular && tied ? (
