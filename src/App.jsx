@@ -1,14 +1,96 @@
-import { RouterProvider } from 'react-router-dom';
-import { Provider } from 'react-redux';
-import { router } from './Pages/index.js'
-import { store } from './store/store.js'
+import React, { useEffect, useReducer, useState } from "react";
+import Board from "./components/Board";
+import ControlView, { FinalView } from "./components/ControlView";
+import SetupView from "./components/SetupView";
+import { Button } from "./components/Shared";
+import { HEARTBEAT_KEY, STORAGE_KEY, initialState, loadState, reducer, saveState } from "./lib/game";
 
-function App() {
-    return (
-      <Provider store={store}>
-          <RouterProvider router={router}/>
-      </Provider>
-    );
+const isDisplay = new URLSearchParams(window.location.search).has("tablero");
+
+// Vista pública: solo el tablero, sincronizado con la mesa de control por localStorage.
+function DisplayView() {
+  const [state, setState] = useState(() => loadState() ?? initialState());
+  useEffect(() => {
+    const refresh = () => setState(loadState() ?? initialState());
+    const onStorage = (e) => (e.key === STORAGE_KEY || e.key === null) && refresh();
+    window.addEventListener("storage", onStorage);
+    const poll = setInterval(refresh, 2000);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      clearInterval(poll);
+    };
+  }, []);
+
+  return (
+    <main
+      className="grid min-h-screen cursor-pointer place-items-center bg-black p-[1.5vmin]"
+      onClick={() => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.().catch(() => {});
+      }}
+      title="Clic para pantalla completa"
+    >
+      <div style={{ width: "min(100%, calc((100vh - 3vmin) * 1.72))" }}>
+        <Board state={state} />
+      </div>
+    </main>
+  );
 }
 
-export default App;
+function ControlApp() {
+  const [state, dispatch] = useReducer(reducer, null, () => loadState({ pauseIfRunning: true }) ?? initialState());
+
+  useEffect(() => saveState(state), [state]);
+
+  // Latido: si se cierra la pestaña con el reloj andando, sabemos hasta dónde llegó.
+  useEffect(() => {
+    if (!state.clock.running) return undefined;
+    const beat = () => localStorage.setItem(HEARTBEAT_KEY, String(Date.now()));
+    beat();
+    const id = setInterval(beat, 500);
+    return () => clearInterval(id);
+  }, [state.clock.running]);
+
+  const live = state.phase === "live";
+  const reset = () =>
+    window.confirm("¿Empezar un partido nuevo? Se borra el actual.") && dispatch({ type: "RESET" });
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 py-2">
+          <h1 className="mr-auto text-base font-black uppercase tracking-wider text-amber-400 sm:text-lg">
+            🏀 Mesa de control
+          </h1>
+          {live && (
+            <Button variant="warn" disabled={!state.undo.length} onClick={() => dispatch({ type: "UNDO" })}>
+              ↩ Deshacer
+            </Button>
+          )}
+          <Button onClick={() => window.open("?tablero", "tablero-publico", "noopener")} title="Abre el tablero en otra ventana para proyectar">
+            📺 Tablero
+          </Button>
+          <Button
+            aria-pressed={state.config.sound}
+            onClick={() => dispatch({ type: "SET_CONFIG", config: { sound: !state.config.sound } })}
+            aria-label={state.config.sound ? "Silenciar chicharra" : "Activar chicharra"}
+            title="Chicharra"
+          >
+            {state.config.sound ? "🔊" : "🔇"}
+          </Button>
+          {live && <Button variant="danger" onClick={reset}>Nuevo</Button>}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-3 py-4">
+        {state.phase === "setup" && <SetupView state={state} dispatch={dispatch} />}
+        {state.phase === "live" && <ControlView state={state} dispatch={dispatch} />}
+        {state.phase === "ended" && <FinalView state={state} dispatch={dispatch} />}
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  return isDisplay ? <DisplayView /> : <ControlApp />;
+}
