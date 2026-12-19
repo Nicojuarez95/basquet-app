@@ -3,7 +3,8 @@ import Board from "./components/Board";
 import ControlView, { FinalView } from "./components/ControlView";
 import SetupView from "./components/SetupView";
 import { Button } from "./components/Shared";
-import { HEARTBEAT_KEY, STORAGE_KEY, initialState, loadState, reducer, saveState } from "./lib/game";
+import { buildDemoState } from "./lib/demo";
+import { DEMO, HEARTBEAT_KEY, STORAGE_KEY, initialState, loadState, reducer, saveState } from "./lib/game";
 
 const isDisplay = new URLSearchParams(window.location.search).has("tablero");
 
@@ -38,7 +39,9 @@ function DisplayView() {
 }
 
 function ControlApp() {
-  const [state, dispatch] = useReducer(reducer, null, () => loadState({ pauseIfRunning: true }) ?? initialState());
+  const [state, dispatch] = useReducer(reducer, null, () =>
+    DEMO ? buildDemoState() : loadState({ pauseIfRunning: true }) ?? initialState()
+  );
 
   useEffect(() => saveState(state), [state]);
 
@@ -67,7 +70,7 @@ function ControlApp() {
               ↩ Deshacer
             </Button>
           )}
-          <Button onClick={() => window.open("?tablero", "tablero-publico", "noopener")} title="Abre el tablero en otra ventana para proyectar">
+          <Button onClick={() => window.open(DEMO ? "?demo&tablero" : "?tablero", "tablero-publico", "noopener")} title="Abre el tablero en otra ventana para proyectar">
             📺 Tablero
           </Button>
           <Button
@@ -81,6 +84,13 @@ function ControlApp() {
           {live && <Button variant="danger" onClick={reset}>Nuevo</Button>}
         </div>
       </header>
+
+      {DEMO && (
+        <p className="bg-amber-500 px-3 py-1.5 text-center text-sm font-semibold text-slate-950">
+          Versión de prueba con un partido de muestra: tocá lo que quieras, nada se guarda en tus partidos.{" "}
+          <a href="/" className="underline">Usar la app real</a>
+        </p>
+      )}
 
       <main className="mx-auto max-w-6xl px-3 py-4">
         {state.phase === "setup" && <SetupView state={state} dispatch={dispatch} />}

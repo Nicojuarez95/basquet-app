@@ -73,7 +73,7 @@ function TeamColumn({ name, score, fouls, timeoutsUsed, timeoutsMax, hasPossessi
       <Led value={String(score).padStart(2, "0")} color="red" height={u(8.5)} label={`${name}: ${score} puntos`} />
       <div
         className="w-full truncate text-center font-black uppercase leading-none text-slate-100"
-        style={{ fontSize: u(2.6), letterSpacing: "0.04em" }}
+        style={{ fontSize: u(Math.min(2.6, 22 / ((name || "").length + 2))), letterSpacing: "0.04em" }}
       >
         {hasPossession && side === "right" && <span style={{ color: LED_COLORS.red }}>◀ </span>}
         {name || "—"}

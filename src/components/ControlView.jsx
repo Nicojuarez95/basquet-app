@@ -206,13 +206,17 @@ export default function ControlView({ state, dispatch }) {
           </Button>
 
           {config.shotClock && (
-            <div className="flex gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-slate-700 p-1" role="group" aria-label="Reloj de posesión">
+              <span className="px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Posesión</span>
               <Button className="num text-base" onClick={() => act({ type: "SHOT_SET", ms: SHOT_FULL })} title="Atajo: R">24</Button>
               <Button className="num text-base" onClick={() => act({ type: "SHOT_SET", ms: SHOT_SHORT })} title="Atajo: T">14</Button>
+              <Button className="num px-2.5" onClick={() => act({ type: "SHOT_ADJUST", deltaMs: -1000 })} aria-label="Restar un segundo a la posesión">−1s</Button>
+              <Button className="num px-2.5" onClick={() => act({ type: "SHOT_ADJUST", deltaMs: 1000 })} aria-label="Sumar un segundo a la posesión">+1s</Button>
             </div>
           )}
 
-          <div className="flex gap-1" role="group" aria-label="Corregir reloj">
+          <div className="flex items-center gap-1 rounded-xl border border-slate-700 p-1" role="group" aria-label="Corregir reloj de juego">
+            <span className="px-1 text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">Reloj</span>
             {[
               ["−1m", -60000],
               ["−1s", -1000],

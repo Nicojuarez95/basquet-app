@@ -1,7 +1,11 @@
 // Estado del partido: un reducer único, todo lo demás se deriva de la lista de eventos.
 
-export const STORAGE_KEY = "basquet_match_v4";
-export const HEARTBEAT_KEY = "basquet_heartbeat_v4";
+// Con ?demo en la URL la app arranca con un partido de muestra y guarda aparte,
+// así nunca pisa un partido real.
+export const DEMO =
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("demo");
+export const STORAGE_KEY = DEMO ? "basquet_demo_v4" : "basquet_match_v4";
+export const HEARTBEAT_KEY = DEMO ? "basquet_demo_heartbeat_v4" : "basquet_heartbeat_v4";
 export const MAX_ON_COURT = 5;
 export const MAX_FOULS = 5;
 export const BONUS_FOULS = 4;
@@ -212,6 +216,12 @@ export function reducer(s, a) {
     }
     case "SHOT_SET":
       return { ...s, clock: setShot(s.clock, a.ms, now) };
+    case "SHOT_ADJUST": {
+      // Corrección manual del reloj de posesión, de a un segundo, entre 1 y 24.
+      const current = liveClock(s.clock, now).shotMs;
+      const ms = Math.min(SHOT_FULL, Math.max(1000, current + a.deltaMs));
+      return { ...s, clock: setShot(s.clock, ms, now) };
+    }
 
     /* --- juego --- */
     case "SCORE": {
