@@ -1,4 +1,5 @@
 import React, { useEffect, useReducer, useState } from "react";
+import { useMedia } from "./lib/hooks";
 import Board from "./components/Board";
 import ControlView, { FinalView } from "./components/ControlView";
 import { RemoteDisplayView, SharePanel, useLiveShare } from "./components/LiveShare";
@@ -60,13 +61,18 @@ function ControlApp() {
 
   const liveShare = useLiveShare(state);
   const [showShare, setShowShare] = useState(false);
+  // En celular el planillero ve solo datos y controles; el tablero LED queda para la otra pantalla.
+  const compact = useMedia("(max-width: 767px), (max-height: 560px)");
+  const [menuOpen, setMenuOpen] = useState(false);
   const live = state.phase === "live";
+  const slim = live && compact;
+  const chrome = !slim || menuOpen; // encabezado y avisos: en celular se abren con el botón de menú
   const reset = () =>
     window.confirm("¿Empezar un partido nuevo? Se borra el actual.") && dispatch({ type: "RESET" });
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+      <header className={`sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur ${chrome ? "" : "hidden"}`}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 py-2">
           <h1 className="mr-auto text-base font-black uppercase tracking-wider text-amber-400 sm:text-lg">
             🏀 Mesa de control
@@ -94,17 +100,17 @@ function ControlApp() {
         </div>
       </header>
 
-      {DEMO && (
+      {DEMO && chrome && (
         <p className="bg-amber-500 px-3 py-1.5 text-center text-sm font-semibold text-slate-950">
           Versión de prueba con un partido de muestra: tocá lo que quieras, nada se guarda en tus partidos.{" "}
           <a href="/" className="underline">Usar la app real</a>
         </p>
       )}
 
-      <main className="mx-auto max-w-6xl px-3 py-4">
-        {showShare && <SharePanel live={liveShare} />}
+      <main className={slim ? "p-1.5" : "mx-auto max-w-6xl px-3 py-4"}>
+        {showShare && chrome && <SharePanel live={liveShare} />}
         {state.phase === "setup" && <SetupView state={state} dispatch={dispatch} />}
-        {state.phase === "live" && <ControlView state={state} dispatch={dispatch} />}
+        {state.phase === "live" && <ControlView state={state} dispatch={dispatch} compact={compact} onMenu={() => setMenuOpen((v) => !v)} />}
         {state.phase === "ended" && <FinalView state={state} dispatch={dispatch} />}
       </main>
     </div>
