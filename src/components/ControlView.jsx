@@ -40,17 +40,20 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
     else if (stats.teamFouls[team] + 1 === BONUS_FOULS) notify(`${data.name} entra en bonus.`);
   };
 
+  const tmLeft = timeoutsAllowed(state.period) - stats.timeouts[team];
+
   return (
-    <Card className={style.border}>
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className={`truncate text-base font-black uppercase tracking-wide ${style.text}`}>{data.name}</h3>
-        <span className="num rounded-md bg-slate-800 px-2 py-1 text-xs font-bold text-slate-300">
-          En cancha {court.length}/{MAX_ON_COURT}
-        </span>
+    <Card className={`${style.border} min-h-0 !p-3 md:overflow-y-auto`}>
+      <div className="mb-2 flex items-center gap-2">
+        <h3 className={`min-w-0 flex-1 truncate text-base font-black uppercase tracking-wide ${style.text}`}>{data.name}</h3>
+        <span className="num text-xs font-bold text-slate-400">{court.length}/{MAX_ON_COURT} en cancha</span>
+        <Button disabled={tmLeft <= 0} onClick={() => dispatch({ type: "TIMEOUT", team })} className="!min-h-[36px] text-xs">
+          T. muerto <span className="num text-slate-400">({tmLeft})</span>
+        </Button>
       </div>
 
       {incoming && (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-emerald-950 p-2 text-sm text-emerald-200">
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-950 px-2 py-1 text-sm text-emerald-200">
           <span>Entra #{incoming.number} {incoming.name}. ¿Quién sale?</span>
           <button type="button" onClick={() => setPendingIn(null)} className="min-h-[36px] px-2 font-bold underline">
             Cancelar
@@ -58,33 +61,38 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
         </div>
       )}
 
-      <ul className="space-y-2">
+      <ul className="space-y-1.5">
         {court.length === 0 && <li className="text-sm text-slate-500">No hay jugadores en cancha.</li>}
         {court.map((p) => {
           const s = stats.players[p.id];
           return (
-            <li key={p.id} className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
-              <div className="mb-2 flex items-center gap-2">
-                <span className={`num grid h-8 w-9 shrink-0 place-items-center rounded-md text-sm font-black text-white ${style.badge}`}>
-                  {p.number}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-semibold text-white">{p.name}</span>
-                <FoulDots count={s.fouls} size="0.6rem" />
-                <span className="num w-12 text-right text-lg font-black text-white">{s.points}</span>
+            <li key={p.id} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1.5">
+              <span className={`num grid h-9 w-9 shrink-0 place-items-center rounded-md text-sm font-black text-white ${style.badge}`}>
+                {p.number}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold leading-tight text-white">{p.name}</div>
+                <div className="mt-1 flex items-center gap-2">
+                  <FoulDots count={s.fouls} size="0.5rem" />
+                  <span className="num truncate text-[11px] leading-none text-slate-400" title="Tiros libres, dobles y triples convertidos">
+                    TL{s.ft} 2P{s.fg2} 3P{s.fg3}
+                  </span>
+                </div>
               </div>
+              <span className="num w-8 text-right text-xl font-black text-white" aria-label={`${s.points} puntos`}>{s.points}</span>
               {pendingIn ? (
-                <Button variant="go" className="w-full" onClick={() => swap(p)}>
+                <Button variant="go" className="w-full sm:w-auto" onClick={() => swap(p)}>
                   Sale #{p.number}
                 </Button>
               ) : (
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="flex w-full gap-1 sm:w-auto">
                   {[1, 2, 3].map((pts) => (
-                    <Button key={pts} className="num text-base" onClick={() => dispatch({ type: "SCORE", team, playerId: p.id, pts })}>
+                    <Button key={pts} className="num flex-1 !px-0 text-base sm:w-10 sm:flex-none" onClick={() => dispatch({ type: "SCORE", team, playerId: p.id, pts })}>
                       +{pts}
                     </Button>
                   ))}
-                  <Button variant="warn" onClick={() => foul(p)}>Falta</Button>
-                  <Button className="text-xs text-slate-300" onClick={() => dispatch({ type: "SUB", team, outId: p.id })}>
+                  <Button variant="warn" className="flex-1 !px-2 sm:flex-none" onClick={() => foul(p)}>Falta</Button>
+                  <Button className="flex-1 !px-2 text-xs text-slate-300 sm:flex-none" onClick={() => dispatch({ type: "SUB", team, outId: p.id })}>
                     Sale
                   </Button>
                 </div>
@@ -94,26 +102,26 @@ function TeamPanel({ team, state, stats, dispatch, notify }) {
         })}
       </ul>
 
-      <h4 className="mb-2 mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Banco</h4>
-      <ul className="space-y-1.5">
+      <h4 className="mb-1 mt-3 text-xs font-bold uppercase tracking-wider text-slate-400">Banco</h4>
+      <ul className="grid gap-1 sm:grid-cols-2">
         {bench.length === 0 && <li className="text-sm text-slate-500">Sin suplentes.</li>}
         {bench.map((p) => {
           const s = stats.players[p.id];
           const out = s.fouls >= MAX_FOULS;
           return (
-            <li key={p.id} className="flex items-center gap-2 rounded-lg bg-slate-950/60 p-1.5 pl-2.5 text-sm">
-              <span className="num w-6 font-bold text-slate-300">{p.number}</span>
+            <li key={p.id} className="flex items-center gap-1.5 rounded-lg bg-slate-950/60 p-1 pl-2 text-sm">
+              <span className="num w-5 font-bold text-slate-300">{p.number}</span>
               <span className={`min-w-0 flex-1 truncate ${out ? "text-slate-500 line-through" : "text-slate-200"}`}>{p.name}</span>
-              <FoulDots count={s.fouls} size="0.5rem" />
-              <span className="num w-8 text-right text-slate-300">{s.points}</span>
+              <FoulDots count={s.fouls} size="0.4rem" />
+              <span className="num w-6 text-right text-slate-300">{s.points}</span>
               {out ? (
-                <span className="rounded-md bg-red-600 px-2 py-2 text-xs font-bold text-white">Expulsado</span>
+                <span className="rounded-md bg-red-600 px-1.5 py-2 text-[11px] font-bold text-white">Expuls.</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => enter(p)}
                   disabled={Boolean(pendingIn)}
-                  className="min-h-[36px] rounded-md bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-40"
+                  className="min-h-[36px] rounded-md bg-emerald-700 px-2.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-40"
                 >
                   Entra
                 </button>
@@ -188,13 +196,15 @@ export default function ControlView({ state, dispatch }) {
 
   const nextPeriod = () => confirmEarly("Pasar al siguiente período") && act({ type: "NEXT_PERIOD" });
   const endMatch = () => confirmEarly("Finalizar el partido") && act({ type: "END_MATCH" });
-  const tmMax = timeoutsAllowed(period);
 
   return (
     <div className="space-y-4">
-      <Board state={state} compact />
+      <div className="flex flex-col gap-3 md:h-[calc(100dvh-5rem)]">
+      <div className="mx-auto w-full shrink-0 md:max-w-[calc(42dvh*2.14)]">
+        <Board state={state} compact />
+      </div>
 
-      <Card>
+      <Card className="shrink-0 !p-2.5">
         <div className="flex flex-wrap items-stretch gap-2">
           <Button
             variant={clock.running ? "warn" : "go"}
@@ -257,29 +267,12 @@ export default function ControlView({ state, dispatch }) {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {["A", "B"].map((t) => {
-            const left = tmMax - stats.timeouts[t];
-            return (
-              <Button key={t} disabled={left <= 0} onClick={() => act({ type: "TIMEOUT", team: t })} className="truncate">
-                <span className={TEAM_STYLE[t].text}>Tiempo muerto {state.teams[t].name}</span>
-                <span className="num ml-2 text-slate-400">quedan {left}</span>
-              </Button>
-            );
-          })}
-        </div>
-        <p className="mt-3 hidden text-xs text-slate-500 md:block">
-          Atajos: <kbd className="rounded bg-slate-800 px-1.5">Espacio</kbd> reloj
-          {config.shotClock && (
-            <> · <kbd className="rounded bg-slate-800 px-1.5">R</kbd> 24 s · <kbd className="rounded bg-slate-800 px-1.5">T</kbd> 14 s</>
-          )}{" "}
-          · <kbd className="rounded bg-slate-800 px-1.5">Ctrl+Z</kbd> deshacer. Falta y tiempo muerto paran el reloj solos.
-        </p>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-2">
         <TeamPanel team="A" state={state} stats={stats} dispatch={dispatch} notify={notify} />
         <TeamPanel team="B" state={state} stats={stats} dispatch={dispatch} notify={notify} />
+      </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
