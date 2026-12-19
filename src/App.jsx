@@ -108,7 +108,7 @@ function ControlApp() {
       )}
 
       <main className={slim ? "p-1.5" : "mx-auto max-w-6xl px-3 py-4"}>
-        {showShare && chrome && <SharePanel live={liveShare} />}
+        {(state.phase === "setup" || (showShare && chrome)) && <SharePanel live={liveShare} />}
         {state.phase === "setup" && <SetupView state={state} dispatch={dispatch} />}
         {state.phase === "live" && <ControlView state={state} dispatch={dispatch} compact={compact} onMenu={() => setMenuOpen((v) => !v)} />}
         {state.phase === "ended" && <FinalView state={state} dispatch={dispatch} />}

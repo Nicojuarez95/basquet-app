@@ -25,10 +25,24 @@ export function loadShare() {
 export function createShare() {
   const share = { code: random(5, ALPHABET), key: random(32, "0123456789abcdef") };
   localStorage.setItem(SHARE_KEY, JSON.stringify(share));
+  localStorage.removeItem(`${SHARE_KEY}_off`);
   return share;
 }
 
-export const clearShare = () => localStorage.removeItem(SHARE_KEY);
+const OFF_KEY = `${SHARE_KEY}_off`;
+
+// Al dejar de transmitir se recuerda la decisión, para no volver a generar un código solo.
+export const clearShare = () => {
+  localStorage.removeItem(SHARE_KEY);
+  localStorage.setItem(OFF_KEY, "1");
+};
+
+// El código se genera solo la primera vez que se abre la mesa, antes de cargar nada.
+export function loadOrCreateShare() {
+  const existing = loadShare();
+  if (existing) return existing;
+  return localStorage.getItem(OFF_KEY) ? null : createShare();
+}
 
 export async function pushMatch(share, state) {
   const res = await fetch(API, {
