@@ -15,7 +15,7 @@ export function useNow(active, intervalMs = 100) {
 let audioCtx = null;
 
 // Chicharra hecha con WebAudio: no necesita archivos de sonido.
-export function buzzer(durationMs = 1200, freq = 190) {
+export function buzzer(durationMs = 1200, freq = 520) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;

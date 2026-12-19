@@ -10,6 +10,7 @@ import {
   STAFF_ROLES,
   SHOT_SHORT,
   computeStats,
+  describeEvent,
   liveClock,
   periodLabel,
   timeoutsAllowed,
@@ -167,7 +168,7 @@ export default function ControlView({ state, dispatch }) {
         notify(`Fin del ${periodLabel(period).toLowerCase()}.`);
       } else if (config.shotClock && shotMs <= 0) {
         dispatch({ type: "CLOCK_STOP", now });
-        if (config.sound) buzzer(700, 260);
+        if (config.sound) buzzer(700, 700);
         notify("Se agotó el reloj de posesión.");
       }
     }, 50);
@@ -196,6 +197,10 @@ export default function ControlView({ state, dispatch }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const lastEvent = state.undo.length ? state.events[state.events.length - 1] : null;
+  const removeEvent = (e) =>
+    window.confirm(`¿Anular esta jugada?\n${state.teams[e.team].name}: ${describeEvent(state, e)}`) &&
+    dispatch({ type: "REMOVE_EVENT", id: e.id });
   const tied = stats.score.A === stats.score.B;
   const lastRegular = period >= 4;
   const timeLeft = () => liveClock(clock).gameMs > 0;
@@ -262,6 +267,14 @@ export default function ControlView({ state, dispatch }) {
             ))}
           </div>
 
+          <Button
+            variant="warn"
+            disabled={!state.undo.length}
+            onClick={() => dispatch({ type: "UNDO" })}
+            title={lastEvent ? `Deshace: ${describeEvent(state, lastEvent)} (atajo: Ctrl+Z)` : "No hay nada para deshacer"}
+          >
+            ↩ Deshacer
+          </Button>
           <Button onClick={() => buzzer(1200)} title="Hacer sonar la chicharra (atajo: B)" aria-label="Hacer sonar la chicharra">
             📣 Chicharra
           </Button>
@@ -298,7 +311,7 @@ export default function ControlView({ state, dispatch }) {
         </Card>
         <Card>
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Jugada a jugada</h3>
-          <PlayLog state={state} />
+          <PlayLog state={state} onRemove={removeEvent} />
         </Card>
       </div>
 
